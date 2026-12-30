@@ -91,4 +91,38 @@ test.describe('edit product', () => {
 		await expect(page).toHaveURL(new RegExp(`${EDIT_URL}$`));
 		await expect(quantity).toHaveValue('500 g');
 	});
+
+	test('ignores Enter and comma in an empty tag field', async ({ page }) => {
+		await loginAs(page);
+		await blockExternalHosts(page);
+		const saved = interceptSave(page, (route) =>
+			route.fulfill({ json: { status: 1, status_verbose: 'fields saved' } })
+		);
+
+		await page.goto(EDIT_URL);
+		await quantityField(page);
+		const brands = page
+			.locator('.form-control', { has: page.locator('label[for="brands-input"]') })
+			.filter({ visible: true });
+		const input = brands.getByRole('textbox');
+		const removeButtons = brands.getByRole('button', { name: /^Remove tag/ });
+		const tagCount = product.brands.split(',').length;
+		await expect(removeButtons).toHaveCount(tagCount);
+
+		await input.press('Enter');
+		await input.press('Enter');
+		await input.fill('   ');
+		await input.press(',');
+
+		// A real value is still added, and no blank tag comes with it
+		await input.fill('Test brand');
+		await input.press('Enter');
+		await expect(brands.getByRole('button', { name: 'Remove tag "Test brand"' })).toBeVisible();
+		await expect(removeButtons).toHaveCount(tagCount + 1);
+
+		await page.getByRole('button', { name: /save/i }).click();
+		const { body, headers } = await saved;
+		const form = parseMultipart(body, headers['content-type']);
+		expect(form.brands).toBe(`${product.brands},Test brand`);
+	});
 });

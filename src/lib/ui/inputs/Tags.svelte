@@ -118,6 +118,8 @@
 	}
 
 	function addTag(tag: string) {
+		// Enter or a comma in an empty field must not add a blank tag
+		if (tag === '') return;
 		if (tags.includes(tag)) {
 			console.warn(`Tag "${tag}" already exists.`);
 			return;
